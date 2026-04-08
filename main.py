@@ -1,5 +1,6 @@
 import pygame
 import random
+
 pygame.init()
 
 screen = pygame.display.set_mode((800, 600))
@@ -9,51 +10,121 @@ clock = pygame.time.Clock()
 
 font = pygame.font.Font(None, 74)
 
-player = pygame.Vector2(400, 500)
-enemy = pygame.Vector2(400, 100)
-platforma = pygame.Vector2(200, 400)
+class Player:
+    def __init__(self):
+        self.pos = pygame.Vector2(400, 500)
 
-platform_speed = 200
-platform_dir = 1
+        self.image_loaded = pygame.image.load('img/photo_2026-04-05_15-18-52.png')
+        self.image = pygame.transform.scale(self.image_loaded, (100, 100))
+
+        self.image_loaded1 = pygame.image.load('img/qwertyuiop[oiuygfv.png')
+        self.image1 = pygame.transform.scale(self.image_loaded1, (100, 100))
+
+        self.anim = [self.image, self.image1]
+
+        self.animation_timer = 0
+        self.anim_frame_speed = 1.0
+        self.frame = 0
+
+    def otrazheniye (self):
+        self.flipped_img = [pygame.transform.flip(img, True, False) for img in self.anim]
+        self.otrazheniyi = self.anim
+
+    def collision(self):
+        return pygame.Rect(self.pos.x - 50, self.pos.y - 50, 100, 100)
+
+    def update(self, dt):
+        keys = pygame.key.get_pressed()
+        if keys[pygame.K_a]:
+            self.pos.x -= 300 * dt
+            self.current_anim = self.flipped_img
+        if keys[pygame.K_w]: self.pos.y -= 300 * dt
+        if keys[pygame.K_d]:
+            self.pos.x += 300 * dt
+            self.otrazheniyi = self.anim
+        if keys[pygame.K_s]: self.pos.y += 300 * dt
+
+    def draw(self, screen, dt):
+        frame = self.get_animation_frame(dt)
+        blit_pos = (self.pos.x - frame.get_width() // 2, self.pos.y - frame.get_height() // 2)
+        screen.blit(frame, blit_pos)
+
+    def get_animation_frame(self, dt):
+            self.animation_timer += dt
+            if self.animation_timer >= self.anim_frame_speed:
+                self.frame += 1
+                if self.frame == len(self.anim):
+                    self.frame = 0
+                self.animation_timer = 0
+            return self.anim[self.frame]
+
+
+class Enemy:
+    def __init__(self):
+        image_loaded2 = pygame.image.load('img/Minecraft-Milk-Bucket-Pixel-Art-Item-Block-Sticker (1).png')
+        self.image2 = pygame.transform.scale(image_loaded2, (60, 60))
+        self.enemy_pos = pygame.Vector2(400, 100)
+
+    def respawn(self):
+        self.enemy_pos = pygame.Vector2(random.randint(30, 770), random.randint(30, 570))
+
+    def collision(self):
+        return pygame.Rect(self.enemy_pos.x - 30, self.enemy_pos.y - 30, 60, 60)
+
+    def draw(self, screen):
+        screen.blit(self.image2, (self.enemy_pos.x - 30, self.enemy_pos.y - 30))
+
+
+class Platform:
+    def __init__(self):
+        self.platform_pos = pygame.Vector2(200, 400)
+        self.platform_speed = 200
+        self.platform_dir = 1
+
+    def update(self, dt):
+        self.platform_pos.x += self.platform_speed * self.platform_dir * dt
+        if self.platform_pos.x <= 0:
+            self.platform_pos.x = 0
+            self.platform_dir *= -1
+        if self.platform_pos.x >= 600:
+            self.platform_pos.x = 600
+            self.platform_dir *= -1
+
+    def collision (self):
+        return pygame.Rect(self.platform_pos.x, self.platform_pos.y, 200, 50)
+
+    def draw(self, screen):
+        pygame.draw.rect(screen, "grey", (self.platform_pos.x, self.platform_pos.y, 200, 50))
+
+class Rock:
+    def __init__(self):
+        rock_img_loaded = pygame.image.load('img/Без-названия (1).png')
+        self.rock_img = pygame.transform.scale(rock_img_loaded, (50, 50))
+
+    def hz_kak_nazvat (self):
+        self.rect = pygame.Rect(
+            random.randint(0, 750),
+            random.randint(0, 550),
+            40,
+            40
+        )
+
+    def draw(self, screen):
+        screen.blit(self.rock_img, (self.rect.x, self.rect.y))
+
+
+player = Player()
+player.otrazheniye()
+enemy = Enemy()
+platform = Platform()
+rock = Rock()
+rocks = [Rock() for _ in range(5)]
+for r in rocks:
+    r.hz_kak_nazvat()
+
 running = True
 game_over = False
 score = 0
-dx = 0
-dy = 0
-
-image_loaded = pygame.image.load('img/photo_2026-04-05_15-18-52.png')
-image = pygame.transform.scale(image_loaded, (100,100))
-flipped_img = pygame.transform.flip(image, True, False)
-image2 = image
-
-image_loaded1 = pygame.image.load('img/Minecraft-Milk-Bucket-Pixel-Art-Item-Block-Sticker (1).png')
-image1 = pygame.transform.scale(image_loaded1, (60, 60))
-
-rock_img_loaded = pygame.image.load('img/Без-названия (1).png')
-rock_img = pygame.transform.scale(rock_img_loaded, (50, 50))
-
-rocks = []
-
-for _ in range(5):
-    while True:
-        x = random.randint(0, 750)
-        y = random.randint(0, 550)
-
-        new_rock = pygame.Rect(x, y, 40, 40)
-
-        overlap = False
-        for rock in rocks:
-            if new_rock.colliderect(rock):
-                overlap = True
-                break
-
-        player_rect = pygame.Rect(player.x - 50, player.y - 50, 100, 100)
-        if new_rock.colliderect(player_rect):
-            overlap = True
-
-        if not overlap:
-            rocks.append(new_rock)
-            break
 
 while running:
     dt = clock.tick(60) / 1000
@@ -62,44 +133,31 @@ while running:
             running = False
 
     if not game_over:
+        player.update(dt)
+        platform.update(dt)
 
-        keys = pygame.key.get_pressed()
-        if keys[pygame.K_a]:
-            player.x -= 300 * dt
-            image2 = flipped_img
-        if keys[pygame.K_w]: player.y -= 300 * dt
-        if keys[pygame.K_d]:
-            player.x += 300 * dt
-            image2 = image
-        if keys[pygame.K_s]: player.y += 300 * dt
-
-        platforma.x += platform_speed * platform_dir * dt
-
-        if platforma.x <= 0:
-            platforma.x = 0
-            platform_dir *= -1
-        if platforma.x >= 600:
-            platforma.x = 600
-            platform_dir *= -1
-        player_rect = pygame.Rect(player.x - 50, player.y - 50, 100, 100)
-        platform_rect = pygame.Rect(platforma.x, platforma.y, 200, 50)
-
-        if player.distance_to(enemy) <= 40:
+        if player.collision().colliderect(enemy.collision()):
             score += 1
-            enemy = pygame.Vector2(random.randint(1, 780), random.randint(1, 580))
+            enemy.respawn()
 
-        if player_rect.colliderect(platform_rect):
+        if player.collision().colliderect(platform.collision()):
             game_over = True
+
+        # for rock in rocks:
+        #     if player.collision().colliderect(rock.hz_kak_nazvat()):
+        #         game_over = True
 
     screen.fill((0, 0, 0))
 
     if not game_over:
         screen.blit(background, (0, 0))
-        screen.blit(image2,(player.x - 50, player.y - 50))
-        screen.blit(image1, (enemy.x - 30, enemy.y - 30))
-        pygame.draw.rect(screen, "grey", (platforma.x, platforma.y, 200, 50))
+
+        player.draw(screen, dt)
+        enemy.draw(screen)
+        platform.draw(screen)
+
         for rock in rocks:
-            screen.blit(rock_img, rock)
+            rock.draw(screen)
 
     else:
         text = font.render("GAME OVER", True, (255, 0, 0))
